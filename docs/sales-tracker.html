@@ -1088,10 +1088,15 @@ var _DEFAULT_RAKUTEN = {
     {date:"2026-11-19",r:176534,a:0,y:0},{date:"2026-11-20",r:266750,a:0,y:0},
     {date:"2026-11-21",r:124364,a:0,y:0},{date:"2026-11-22",r:8698,a:0,y:0}
   ]
+  ,"2026-12": [
+    {date:"2026-12-01",r:73140,a:0,y:0},{date:"2026-12-02",r:53660,a:0,y:0},
+    {date:"2026-12-03",r:32360,a:0,y:0},{date:"2026-12-04",r:83498,a:0,y:0},
+    {date:"2026-12-05",r:101678,a:0,y:0}
+  ]
 };
 
 // _DEFAULT_RAKUTEN を更新したら必ずここも変更 → amazon_daily_log / yahoo_daily_log を強制同期
-var DEFAULTS_VER = '20261123-1';
+var DEFAULTS_VER = '20261206-1';
 (function seedDailyLogs() {
   if (localStorage.getItem('defaults_ver') === DEFAULTS_VER) return;
   var aLog = JSON.parse(localStorage.getItem('amazon_daily_log') || '{}');
@@ -1110,7 +1115,7 @@ var DEFAULTS_VER = '20261123-1';
 })();
 
 // _DEFAULT_RAKUTEN の楽天r:値を更新したらここも変更 → gasRakutenCacheのr:値を強制上書き
-var RAKUTEN_CACHE_VER = '20261123-1';
+var RAKUTEN_CACHE_VER = '20261206-1';
 (function syncRakutenCache() {
   if (localStorage.getItem('rakuten_cache_ver') === RAKUTEN_CACHE_VER) return;
   try {
