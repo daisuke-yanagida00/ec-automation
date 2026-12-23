@@ -787,7 +787,15 @@ function setAutoSales(data) {
   var ys = data.yesterdayS || {};
   SALES.rakuten.monthly   = (data.monthly   || {}).rakuten || 0;
   SALES.rakuten.today     = (data.today     || {}).rakuten || 0;
-  SALES.rakuten.yesterday = (ys).rakuten || 0;
+  // gasRakutenCache（RMS値）の昨日エントリがあれば優先
+  var _cachedRYd = (function(){
+    try {
+      var c = JSON.parse(localStorage.getItem('gasRakutenCache') || '[]');
+      var row = c.find(function(r){ return r.date === YD_KEY; });
+      return (row && row.r > 0) ? row.r : 0;
+    } catch(e) { return 0; }
+  })();
+  SALES.rakuten.yesterday = _cachedRYd || (ys).rakuten || 0;
   // GAS合計を参考保存（楽天+Amazon）
   SALES.gasBase.monthly   = (data.monthly   || {}).total   || 0;
   SALES.gasBase.today     = (data.today     || {}).total   || 0;
@@ -1104,7 +1112,7 @@ var _DEFAULT_RAKUTEN = {
 };
 
 // _DEFAULT_RAKUTEN を更新したら必ずここも変更 → amazon_daily_log / yahoo_daily_log を強制同期
-var DEFAULTS_VER = '20261223-2';
+var DEFAULTS_VER = '20261223-3';
 (function seedDailyLogs() {
   if (localStorage.getItem('defaults_ver') === DEFAULTS_VER) return;
   var aLog = JSON.parse(localStorage.getItem('amazon_daily_log') || '{}');
@@ -1123,7 +1131,7 @@ var DEFAULTS_VER = '20261223-2';
 })();
 
 // _DEFAULT_RAKUTEN の楽天r:値を更新したらここも変更 → gasRakutenCacheのr:値を強制上書き
-var RAKUTEN_CACHE_VER = '20261223-2';
+var RAKUTEN_CACHE_VER = '20261223-3';
 (function syncRakutenCache() {
   if (localStorage.getItem('rakuten_cache_ver') === RAKUTEN_CACHE_VER) return;
   try {
