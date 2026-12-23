@@ -359,6 +359,23 @@ ec-automation/
   - 旧URL（AKfycbxT...）はLibraryデプロイで無効。新URL（AKfycbzsFp1...）をウェブアプリとして新規発行
 - **ダッシュボード楽天累計の差異根本原因確認**：GASフェッチ失敗時はlocalStorageの古いキャッシュが表示される。GAS URLが壊れていると81万等の過去値が残り続ける
 
+## 2026-12-23 作業記録
+
+### 完了
+- **売上ダッシュボード 12月グラフ更新**：`docs/sales-tracker.html`
+  - `_DEFAULT_RAKUTEN['2026-12']` に 12/22 の楽天SP-API売上データを追加
+    - 12/22: 9,560円（3注文: sobagara-43-63 ×1 + sobagara-35-50 ×2）
+  - `DEFAULTS_VER` / `RAKUTEN_CACHE_VER` を `'20261223-1'` に更新
+  - 注文統合シートの最終行: 8,653行（12/22 3行で確定）
+
+### 決定事項
+- **12/22の楽天注文**: 3件合計9,560円（sobagara商品のみ）
+- **注文統合シート総行数**: 8,653行（2026-12-23 現在）
+- **バージョン更新運用**: 毎回 `_DEFAULT_RAKUTEN` にデータ追加後、`DEFAULTS_VER`/`RAKUTEN_CACHE_VER` を `'YYYYMMDD-1'` 形式で更新することでlocalStorageキャッシュを強制再同期
+
+### システム構成変更
+- `docs/sales-tracker.html`：_DEFAULT_RAKUTEN 12/22追加・バージョン更新（commits: a5cd04f, 4ed2e87 on main）
+
 ## 運用ルール
 **このプロジェクトのセッション終了時は必ずCLAUDE.mdを更新すること。**
 - セッション終了前に「今日の作業内容をCLAUDE.mdに追記してgit pushして」を実行
