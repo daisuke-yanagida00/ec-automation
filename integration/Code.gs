@@ -171,7 +171,8 @@ function notifyRakutenKeyExpired_() {
   var today    = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
   if (lastSent === today) return; // 同日は1通のみ
 
-  var email   = Session.getActiveUser().getEmail();
+  var email   = PROPS.getProperty('NOTIFY_EMAIL');
+  if (!email) { Logger.log('NOTIFY_EMAIL未設定のためメール通知をスキップ'); return; }
   var subject = '【要対応】楽天APIキーが失効しました（EC注文統合）';
   var body    = [
     '楽天RMS APIへの接続が401エラーで失敗しました。',
