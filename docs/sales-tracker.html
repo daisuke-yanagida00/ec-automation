@@ -294,13 +294,15 @@ body {
     </div>
 
     <div class="auto-card">
-      <span class="auto-badge" id="badge-r">手動</span>
+      <span class="auto-badge" id="badge-r" style="background:#2d2a1a;color:#d29922">手動入力</span>
       <div class="mall-label" style="color:#d29922">楽天市場</div>
       <div class="auto-val" style="color:#d29922" id="av-r-monthly">—</div>
       <div class="auto-sub c-muted">今月累計</div>
       <div style="margin-top:8px;border-top:1px solid #21262d;padding-top:8px;display:flex;gap:8px">
         <div style="flex:1;text-align:center">
-          <div style="font-size:15px;font-weight:700;color:#e6edf3" id="av-r-yesterday">—</div>
+          <input type="number" id="in-r-yesterday" placeholder="昨日の売上（RMS）"
+                 oninput="updateRakutenManual()"
+                 style="width:100%;background:#0d1117;border:1px solid #d29922;border-radius:5px;color:#d29922;font-size:10px;padding:4px 6px;font-family:inherit;text-align:center">
           <div style="font-size:10px;color:#8b949e;margin-top:2px" id="lbl-r-yd">昨日</div>
         </div>
         <div style="flex:1;text-align:center">
@@ -316,6 +318,7 @@ body {
         <input type="number" id="in-r-today" placeholder="今日（手動）"
                style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#e6edf3;font-size:10px;padding:4px 6px;font-family:inherit;min-width:0">
       </div>
+      <div style="font-size:9px;color:#8b949e;margin-top:4px;text-align:center">昨日分を入力 → 月次累計に自動加算</div>
     </div>
 
     <div class="auto-card">
@@ -710,6 +713,35 @@ function saveGASEntry(mall, dateKey, amount) {
   document.head.appendChild(script);
 }
 
+/* ── 楽天 日次ログ（RMS値手動入力） ── */
+function getRakutenLog() {
+  return JSON.parse(localStorage.getItem('rakuten_daily_log') || '{}');
+}
+function getRakutenMonthlyTotal() {
+  var log = getRakutenLog(), total = 0;
+  Object.keys(log).forEach(function(d) { if (d.startsWith(MONTH_PFX)) total += log[d] || 0; });
+  return total;
+}
+function getRakutenYesterdayAmount() {
+  return getRakutenLog()[YD_KEY] || 0;
+}
+function saveRakutenYesterday(amount) {
+  var log = getRakutenLog();
+  if (amount > 0) { log[YD_KEY] = amount; } else { delete log[YD_KEY]; }
+  localStorage.setItem('rakuten_daily_log', JSON.stringify(log));
+  // gasRakutenCacheの昨日エントリも更新してグラフに反映
+  try {
+    var c = JSON.parse(localStorage.getItem('gasRakutenCache') || '{}');
+    var ym = YD_KEY.substring(0, 7);
+    var arr = c[ym] || [];
+    var row = arr.filter(function(e){ return e.date === YD_KEY; })[0];
+    if (row) { row.r = amount; } else { arr.push({date: YD_KEY, r: amount, a: 0, y: 0}); }
+    arr.sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+    c[ym] = arr;
+    localStorage.setItem('gasRakutenCache', JSON.stringify(c));
+  } catch(e) {}
+}
+
 /* ── Yahoo! 日次ログ（GAS永続化 + localStorageキャッシュ） ── */
 function getYahooLog() {
   return JSON.parse(localStorage.getItem('yahoo_daily_log') || '{}');
@@ -785,19 +817,12 @@ var SALES = {
 function setAutoSales(data) {
   SALES.source = 'auto';
   var ys = data.yesterdayS || {};
-  SALES.rakuten.monthly   = (data.monthly   || {}).rakuten || 0;
+  // 楽天: 手動ログ（RMS値）優先、なければGAS SP-API値
+  var rManualMonthly = getRakutenMonthlyTotal();
+  var rManualYd      = getRakutenYesterdayAmount();
+  SALES.rakuten.monthly   = rManualMonthly || (data.monthly   || {}).rakuten || 0;
   SALES.rakuten.today     = (data.today     || {}).rakuten || 0;
-  // gasRakutenCache（RMS値）の昨日エントリがあれば優先
-  var _cachedRYd = (function(){
-    try {
-      var c = JSON.parse(localStorage.getItem('gasRakutenCache') || '{}');
-      var ym = YD_KEY.substring(0, 7);
-      var arr = c[ym] || [];
-      var row = arr.filter(function(r){ return r.date === YD_KEY; })[0];
-      return (row && row.r > 0) ? row.r : 0;
-    } catch(e) { return 0; }
-  })();
-  SALES.rakuten.yesterday = _cachedRYd || (ys).rakuten || 0;
+  SALES.rakuten.yesterday = rManualYd || (ys).rakuten || 0;
   // GAS合計を参考保存（楽天+Amazon）
   SALES.gasBase.monthly   = (data.monthly   || {}).total   || 0;
   SALES.gasBase.today     = (data.today     || {}).total   || 0;
@@ -817,6 +842,21 @@ function setAutoSales(data) {
   renderSalesDisplay('live');
   recalc();
   renderDailyChart(data.daily || []);
+}
+
+function updateRakutenManual() {
+  var ydAmt = gv('in-r-yesterday');
+  saveRakutenYesterday(ydAmt);
+  var rMonthly = getRakutenMonthlyTotal();
+  SALES.rakuten.monthly   = rMonthly || SALES.rakuten.monthly;
+  SALES.rakuten.yesterday = ydAmt;
+  SALES.total.monthly     = SALES.rakuten.monthly + SALES.amazon.monthly + SALES.yahoo.monthly;
+  SALES.total.yesterday   = ydAmt + SALES.amazon.yesterday + SALES.yahoo.yesterday;
+  sv('av-r-monthly',       fy(SALES.rakuten.monthly));
+  sv('av-r-yesterday',     fy(SALES.rakuten.yesterday));
+  sv('av-total-monthly',   fy(SALES.total.monthly));
+  sv('av-total-yesterday', fy(SALES.total.yesterday));
+  recalc();
 }
 
 function updateAmazonManual() {
@@ -1109,12 +1149,12 @@ var _DEFAULT_RAKUTEN = {
     {date:"2026-12-15",r:18156,a:0,y:0},{date:"2026-12-16",r:54600,a:0,y:0},
     {date:"2026-12-17",r:28348,a:0,y:0},{date:"2026-12-18",r:149020,a:0,y:0},
     {date:"2026-12-19",r:8000,a:0,y:0},{date:"2026-12-20",r:79510,a:0,y:0},
-    {date:"2026-12-21",r:43160,a:0,y:0},{date:"2026-12-22",r:135510,a:0,y:0},{date:"2026-12-23",r:124258,a:0,y:0},{date:"2026-12-24",r:54858,a:0,y:0},{date:"2026-12-25",r:51500,a:0,y:0},{date:"2026-12-26",r:2094,a:0,y:0},{date:"2026-12-27",r:13608,a:0,y:0},{date:"2026-12-28",r:67920,a:0,y:0}
+    {date:"2026-12-21",r:43160,a:0,y:0},{date:"2026-12-22",r:135510,a:0,y:0},{date:"2026-12-23",r:124258,a:0,y:0},{date:"2026-12-24",r:54858,a:0,y:0},{date:"2026-12-25",r:51500,a:0,y:0},{date:"2026-12-26",r:2094,a:0,y:0},{date:"2026-12-27",r:13608,a:0,y:0},{date:"2026-12-28",r:67920,a:0,y:0},{date:"2026-12-29",r:32400,a:0,y:0}
   ]
 };
 
 // _DEFAULT_RAKUTEN を更新したら必ずここも変更 → amazon_daily_log / yahoo_daily_log を強制同期
-var DEFAULTS_VER = '20261229-1';
+var DEFAULTS_VER = '20261230-1';
 (function seedDailyLogs() {
   if (localStorage.getItem('defaults_ver') === DEFAULTS_VER) return;
   var aLog = JSON.parse(localStorage.getItem('amazon_daily_log') || '{}');
@@ -1133,7 +1173,7 @@ var DEFAULTS_VER = '20261229-1';
 })();
 
 // _DEFAULT_RAKUTEN の楽天r:値を更新したらここも変更 → gasRakutenCacheのr:値を強制上書き
-var RAKUTEN_CACHE_VER = '20261229-1';
+var RAKUTEN_CACHE_VER = '20261230-1';
 (function syncRakutenCache() {
   if (localStorage.getItem('rakuten_cache_ver') === RAKUTEN_CACHE_VER) return;
   try {
@@ -1452,6 +1492,9 @@ var GAS_DEFAULT = 'https://script.google.com/macros/s/AKfycbzsFp1bbshqN8fkhVDL93
   // Yahoo! 昨日の売上をログから復元
   var ydAmt = getYahooYesterdayAmount();
   if (ydAmt) document.getElementById('in-y-yesterday').value = ydAmt;
+  // 楽天 昨日の売上をログから復元
+  var rydAmt = getRakutenYesterdayAmount();
+  if (rydAmt) document.getElementById('in-r-yesterday').value = rydAmt;
   // Amazon 昨日の売上をログから復元
   var aydAmt = getAmazonYesterdayAmount();
   if (aydAmt) document.getElementById('in-a-yesterday').value = aydAmt;
@@ -1654,11 +1697,12 @@ function toggleBackupPanel() {
 
 function exportLocalStorage() {
   var backup = {
-    amazon_daily_log: JSON.parse(localStorage.getItem('amazon_daily_log') || '{}'),
-    yahoo_daily_log:  JSON.parse(localStorage.getItem('yahoo_daily_log')  || '{}'),
-    tracker_targets:  JSON.parse(localStorage.getItem(TARGETS_KEY) || '{}'),
-    prev_report:      JSON.parse(localStorage.getItem(PREV_REPORT_KEY) || '{}'),
-    exported_at:      new Date().toLocaleString('ja-JP')
+    rakuten_daily_log: JSON.parse(localStorage.getItem('rakuten_daily_log') || '{}'),
+    amazon_daily_log:  JSON.parse(localStorage.getItem('amazon_daily_log') || '{}'),
+    yahoo_daily_log:   JSON.parse(localStorage.getItem('yahoo_daily_log')  || '{}'),
+    tracker_targets:   JSON.parse(localStorage.getItem(TARGETS_KEY) || '{}'),
+    prev_report:       JSON.parse(localStorage.getItem(PREV_REPORT_KEY) || '{}'),
+    exported_at:       new Date().toLocaleString('ja-JP')
   };
   var json = JSON.stringify(backup, null, 2);
   // クリップボードへコピー
@@ -1681,6 +1725,10 @@ function importLocalStorage() {
   try {
     var data = JSON.parse(text);
     var count = 0;
+    if (data.rakuten_daily_log) {
+      localStorage.setItem('rakuten_daily_log', JSON.stringify(data.rakuten_daily_log));
+      count += Object.keys(data.rakuten_daily_log).length;
+    }
     if (data.amazon_daily_log) {
       localStorage.setItem('amazon_daily_log', JSON.stringify(data.amazon_daily_log));
       count += Object.keys(data.amazon_daily_log).length;
