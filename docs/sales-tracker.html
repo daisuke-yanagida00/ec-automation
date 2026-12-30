@@ -294,15 +294,13 @@ body {
     </div>
 
     <div class="auto-card">
-      <span class="auto-badge" id="badge-r" style="background:#2d2a1a;color:#d29922">手動入力</span>
+      <span class="auto-badge" id="badge-r">手動</span>
       <div class="mall-label" style="color:#d29922">楽天市場</div>
       <div class="auto-val" style="color:#d29922" id="av-r-monthly">—</div>
       <div class="auto-sub c-muted">今月累計</div>
       <div style="margin-top:8px;border-top:1px solid #21262d;padding-top:8px;display:flex;gap:8px">
         <div style="flex:1;text-align:center">
-          <input type="number" id="in-r-yesterday" placeholder="昨日の売上（RMS）"
-                 oninput="updateRakutenManual()"
-                 style="width:100%;background:#0d1117;border:1px solid #d29922;border-radius:5px;color:#d29922;font-size:10px;padding:4px 6px;font-family:inherit;text-align:center">
+          <div style="font-size:15px;font-weight:700;color:#e6edf3" id="av-r-yesterday">—</div>
           <div style="font-size:10px;color:#8b949e;margin-top:2px" id="lbl-r-yd">昨日</div>
         </div>
         <div style="flex:1;text-align:center">
@@ -318,7 +316,6 @@ body {
         <input type="number" id="in-r-today" placeholder="今日（手動）"
                style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#e6edf3;font-size:10px;padding:4px 6px;font-family:inherit;min-width:0">
       </div>
-      <div style="font-size:9px;color:#8b949e;margin-top:4px;text-align:center">昨日分を入力 → 月次累計に自動加算</div>
     </div>
 
     <div class="auto-card">
@@ -817,12 +814,19 @@ var SALES = {
 function setAutoSales(data) {
   SALES.source = 'auto';
   var ys = data.yesterdayS || {};
-  // 楽天: 手動ログ（RMS値）優先、なければGAS SP-API値
-  var rManualMonthly = getRakutenMonthlyTotal();
-  var rManualYd      = getRakutenYesterdayAmount();
-  SALES.rakuten.monthly   = rManualMonthly || (data.monthly   || {}).rakuten || 0;
+  SALES.rakuten.monthly   = (data.monthly   || {}).rakuten || 0;
   SALES.rakuten.today     = (data.today     || {}).rakuten || 0;
-  SALES.rakuten.yesterday = rManualYd || (ys).rakuten || 0;
+  // gasRakutenCache（RMS値）の昨日エントリがあれば優先
+  var _cachedRYd = (function(){
+    try {
+      var c = JSON.parse(localStorage.getItem('gasRakutenCache') || '{}');
+      var ym = YD_KEY.substring(0, 7);
+      var arr = c[ym] || [];
+      var row = arr.filter(function(r){ return r.date === YD_KEY; })[0];
+      return (row && row.r > 0) ? row.r : 0;
+    } catch(e) { return 0; }
+  })();
+  SALES.rakuten.yesterday = _cachedRYd || (ys).rakuten || 0;
   // GAS合計を参考保存（楽天+Amazon）
   SALES.gasBase.monthly   = (data.monthly   || {}).total   || 0;
   SALES.gasBase.today     = (data.today     || {}).total   || 0;
@@ -1492,9 +1496,6 @@ var GAS_DEFAULT = 'https://script.google.com/macros/s/AKfycbzsFp1bbshqN8fkhVDL93
   // Yahoo! 昨日の売上をログから復元
   var ydAmt = getYahooYesterdayAmount();
   if (ydAmt) document.getElementById('in-y-yesterday').value = ydAmt;
-  // 楽天 昨日の売上をログから復元
-  var rydAmt = getRakutenYesterdayAmount();
-  if (rydAmt) document.getElementById('in-r-yesterday').value = rydAmt;
   // Amazon 昨日の売上をログから復元
   var aydAmt = getAmazonYesterdayAmount();
   if (aydAmt) document.getElementById('in-a-yesterday').value = aydAmt;
